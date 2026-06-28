@@ -1,0 +1,258 @@
+.app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+/* ===== Blueprint (line-art) view ===== */
+.bp-root {
+  position: absolute;
+  inset: 0;
+  user-select: none;
+  background: #ffffff;
+}
+.bp-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.bp-controls {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  display: flex;
+  gap: 8px;
+  z-index: 5;
+}
+.bp-controls button {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid #d8dce3;
+  background: #ffffff;
+  color: #222831;
+  font-size: 15px;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  transition: background 0.15s;
+}
+.bp-controls button:hover {
+  background: #f1f3f6;
+}
+.bp-controls button:active {
+  transform: translateY(1px);
+}
+
+.wf-root {
+  position: absolute;
+  inset: 0;
+  user-select: none;
+}
+
+.wf-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* ---- overlay shared look ---- */
+.wf-title,
+.wf-controls,
+.wf-legend,
+.wf-panel {
+  position: absolute;
+  z-index: 5;
+  color: #e8eefc;
+}
+
+/* ---- title ---- */
+.wf-title {
+  top: 20px;
+  left: 22px;
+  pointer-events: none;
+  max-width: 60%;
+}
+.wf-title h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+.wf-title p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #9fb0d0;
+}
+
+/* ---- controls ---- */
+.wf-controls {
+  top: 20px;
+  right: 22px;
+  display: flex;
+  gap: 8px;
+}
+.wf-controls button {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid rgba(140, 165, 215, 0.25);
+  background: rgba(20, 28, 50, 0.8);
+  color: #dbe6ff;
+  font-size: 15px;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: background 0.15s, transform 0.1s;
+}
+.wf-controls button:hover {
+  background: rgba(42, 56, 96, 0.95);
+}
+.wf-controls button:active {
+  transform: translateY(1px);
+}
+
+/* ---- legend ---- */
+.wf-legend {
+  bottom: 18px;
+  left: 22px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(16, 22, 42, 0.75);
+  border: 1px solid rgba(140, 165, 215, 0.18);
+  backdrop-filter: blur(6px);
+  font-size: 12px;
+  max-width: calc(100vw - 44px);
+}
+.wf-legend-title {
+  font-weight: 700;
+  color: #aebbd8;
+}
+.wf-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-transform: capitalize;
+  color: #d7e0f5;
+}
+.wf-legend-item i {
+  width: 14px;
+  height: 6px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.wf-legend-hint {
+  color: #7f8db0;
+  border-left: 1px solid rgba(140, 165, 215, 0.2);
+  padding-left: 14px;
+}
+
+/* ---- info panel ---- */
+.wf-panel {
+  top: 76px;
+  right: 22px;
+  width: 280px;
+  padding: 18px;
+  border-radius: 16px;
+  background: rgba(16, 22, 42, 0.92);
+  border: 1px solid rgba(140, 165, 215, 0.22);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(10px);
+}
+.wf-panel-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: none;
+  background: rgba(255, 255, 255, 0.06);
+  color: #c8d3ee;
+  cursor: pointer;
+}
+.wf-panel-close:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.wf-panel-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.wf-panel-icon {
+  font-size: 30px;
+  line-height: 1;
+}
+.wf-step {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0b1020;
+  background: #7dd3fc;
+  padding: 1px 8px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+}
+.wf-panel-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.wf-panel-head p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #9fb0d0;
+}
+.wf-panel-kind {
+  margin: 12px 0;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #7f8db0;
+}
+.wf-panel-flows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wf-panel-flows li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.wf-panel-flows i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+.wf-flow-dir {
+  color: #9fb0d0;
+  width: 12px;
+}
+.wf-flow-label {
+  color: #e3eaf9;
+}
+.wf-flow-other {
+  margin-left: auto;
+  color: #8fa0c4;
+}
+
+@media (max-width: 640px) {
+  .wf-panel {
+    width: calc(100vw - 44px);
+  }
+  .wf-title {
+    max-width: 100%;
+  }
+}
