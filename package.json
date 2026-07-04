@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "JSON-driven 2.5D isometric business workflow canvas (React + TypeScript)",
+  "description": "JSON-driven isometric business-workflow blueprint canvas (React + TypeScript)",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

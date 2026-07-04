@@ -8,7 +8,7 @@
  * ============================================================================
  */
 
-import type { BlueprintScene, IconKind, IconNode, TeamBadge, TeamKind } from './types'
+import type { BadgeGlyph, BlueprintScene, IconKind, IconNode, TeamBadge } from './types'
 
 export type P = { x: number; y: number }
 
@@ -580,7 +580,365 @@ function drawCones(ctx: Ctx, base: P, s: number) {
   }
 }
 
-const ICON_FN: Record<IconKind, (ctx: Ctx, base: P, s: number, time: number) => void> = {
+// ===========================================================================
+//  GENERIC ICON LIBRARY  (added on top of the industrial set above)
+// ===========================================================================
+//  Extended palette
+const PAPER = '#f7f8fb'
+const DARK = '#333a46'
+const DARK_TOP = '#3f4756'
+const SKY = '#cfe4f6'
+const SKY_TOP = '#e3f0fb'
+const BLUE = '#5b8fd4'
+const TEAL = '#57b3ad'
+const SILVER = '#d9dde4'
+const LED_G = '#7cc488'
+const LED_A = '#e9bd55'
+
+// ---- extra primitives ----
+/** pitched (gable) roof: the ridge runs along the `a` axis at b = 0. */
+function gableRoof(ctx: Ctx, base: P, sa: number, sb: number, rise: number, s: number, top: string, side: string) {
+  const a0 = -sa / 2
+  const a1 = sa / 2
+  const b0 = -sb / 2
+  const b1 = sb / 2
+  const P0 = (a: number, b: number, c: number) => proj(base, a, b, c, s)
+  const ridgeB = P0(a0, 0, rise)
+  const ridgeF = P0(a1, 0, rise)
+  face(ctx, [P0(a0, b0, 0), P0(a1, b0, 0), ridgeF, ridgeB], shade(top, -0.06)) // -b slope
+  face(ctx, [P0(a0, b1, 0), P0(a1, b1, 0), ridgeF, ridgeB], top) // +b slope
+  face(ctx, [P0(a1, b0, 0), P0(a1, b1, 0), ridgeF], side) // front gable
+}
+/** an upright rectangular panel in the a = const plane (faces the viewer). */
+function panelA(base: P, a: number, b0: number, b1: number, c0: number, c1: number, s: number): [P, P, P, P] {
+  return [proj(base, a, b0, c0, s), proj(base, a, b1, c0, s), proj(base, a, b1, c1, s), proj(base, a, b0, c1, s)]
+}
+
+// ---- buildings ----
+function drawStore(ctx: Ctx, base: P, s: number) {
+  box(ctx, base, 2.4, 1.8, 1.25, s, WALL, WALL_SIDE)
+  box(ctx, { x: base.x, y: base.y - 1.25 * s }, 2.5, 1.9, 0.14, s, PLATE, PLATE_SIDE)
+  face(ctx, panelA(base, 1.2, -0.72, 0.42, 0.12, 0.82, s), GLASS) // window
+  face(ctx, panelA(base, 1.2, 0.5, 0.86, 0.0, 0.95, s), shade(WALL_SIDE, -0.1)) // door
+  // striped awning over the front
+  const inner0 = proj(base, 1.2, -0.85, 0.92, s)
+  const inner1 = proj(base, 1.2, 0.9, 0.92, s)
+  const outer0 = proj(base, 1.95, -0.85, 0.6, s)
+  const outer1 = proj(base, 1.95, 0.9, 0.6, s)
+  for (let i = 0; i < 7; i++) {
+    const q = [lerpP(inner0, inner1, i / 7), lerpP(inner0, inner1, (i + 1) / 7), lerpP(outer0, outer1, (i + 1) / 7), lerpP(outer0, outer1, i / 7)]
+    face(ctx, q, i % 2 === 0 ? RED : '#ffffff')
+  }
+}
+function drawWarehouse(ctx: Ctx, base: P, s: number) {
+  box(ctx, base, 3.0, 2.0, 1.05, s, WALL, WALL_SIDE)
+  gableRoof(ctx, { x: base.x, y: base.y - 1.05 * s }, 3.0, 2.0, 0.55, s, SILVER, shade(SILVER, -0.08))
+  const door = panelA(base, 1.5, -0.55, 0.75, 0.0, 0.8, s)
+  face(ctx, door, shade(WALL_SIDE, -0.12))
+  for (let k = 1; k < 5; k++) outline(ctx, [lerpP(door[0], door[3], k / 5), lerpP(door[1], door[2], k / 5)])
+}
+function drawHouse(ctx: Ctx, base: P, s: number) {
+  box(ctx, base, 1.8, 1.7, 1.0, s, CREAM, shade(CREAM, -0.06))
+  gableRoof(ctx, { x: base.x, y: base.y - 1.0 * s }, 1.95, 1.85, 0.9, s, RED, shade(RED, -0.08))
+  face(ctx, panelA(base, 0.9, -0.14, 0.32, 0.0, 0.6, s), TRUNK) // door
+  face(ctx, panelA(base, 0.9, -0.62, -0.28, 0.34, 0.74, s), GLASS) // window
+}
+function drawHospital(ctx: Ctx, base: P, s: number) {
+  box(ctx, base, 2.0, 1.8, 2.2, s, '#f2f5fa', '#e4eaf2')
+  windows(ctx, rightWall(base, 2.0, 1.8, 2.0, s), 3, 3)
+  windows(ctx, leftWall(base, 2.0, 1.8, 2.0, s), 3, 3)
+  const cc = 1.55
+  face(ctx, panelA(base, 1.0, -0.12, 0.12, cc - 0.34, cc + 0.34, s), RED)
+  face(ctx, panelA(base, 1.0, -0.34, 0.34, cc - 0.12, cc + 0.12, s), RED)
+}
+function drawBank(ctx: Ctx, base: P, s: number) {
+  box(ctx, base, 2.6, 2.0, 0.28, s, PLATE, PLATE_SIDE) // steps
+  const bodyBase = { x: base.x, y: base.y - 0.28 * s }
+  box(ctx, bodyBase, 2.1, 1.6, 1.5, s, CREAM, shade(CREAM, -0.06))
+  for (let i = 0; i < 4; i++) {
+    const cb = proj(bodyBase, 1.15, -0.9 + i * 0.6, 0, s)
+    cylinder(ctx, cb.x, cb.y, s * 0.16, s * 1.4, POD_TOP, POD_SIDE)
+  }
+  face(ctx, [proj(bodyBase, 1.15, -1.0, 1.5, s), proj(bodyBase, 1.15, 1.0, 1.5, s), proj(bodyBase, 1.15, 0, 2.2, s)], CREAM) // pediment
+}
+function drawDatacenter(ctx: Ctx, base: P, s: number) {
+  box(ctx, base, 2.6, 2.0, 1.3, s, '#e7ecf3', '#d8dfe9')
+  const w = rightWall(base, 2.6, 2.0, 1.2, s)
+  for (let k = 1; k < 7; k++) outline(ctx, [quad(w[0], w[1], w[2], w[3], 0, k / 7), quad(w[0], w[1], w[2], w[3], 1, k / 7)])
+  dot(ctx, quad(w[0], w[1], w[2], w[3], 0.2, 0.5), s * 0.09, s * 0.06, LED_G)
+  dot(ctx, quad(w[0], w[1], w[2], w[3], 0.32, 0.5), s * 0.09, s * 0.06, LED_A)
+  const roof = { x: base.x, y: base.y - 1.3 * s }
+  for (const a of [-0.6, 0.6]) box(ctx, proj(roof, a, 0, 0, s), 0.7, 0.7, 0.4, s, SILVER, shade(SILVER, -0.1))
+}
+
+// ---- tech / data ----
+function drawServer(ctx: Ctx, base: P, s: number) {
+  box(ctx, base, 1.4, 1.7, 2.2, s, DARK, DARK_TOP)
+  const w = rightWall(base, 1.4, 1.7, 2.2, s)
+  for (let j = 0; j < 6; j++) {
+    const v0 = (j + 0.15) / 6
+    const v1 = (j + 0.85) / 6
+    face(ctx, [quad(w[0], w[1], w[2], w[3], 0.12, v0), quad(w[0], w[1], w[2], w[3], 0.88, v0), quad(w[0], w[1], w[2], w[3], 0.88, v1), quad(w[0], w[1], w[2], w[3], 0.12, v1)], shade(DARK, 0.12))
+    dot(ctx, quad(w[0], w[1], w[2], w[3], 0.22, (v0 + v1) / 2), s * 0.07, s * 0.05, LED_G)
+    dot(ctx, quad(w[0], w[1], w[2], w[3], 0.32, (v0 + v1) / 2), s * 0.07, s * 0.05, LED_A)
+  }
+}
+function drawDatabaseIcon(ctx: Ctx, base: P, s: number) {
+  cylinder(ctx, base.x, base.y, s * 1.15, s * 1.7, SKY_TOP, SKY)
+  ctx.save()
+  ctx.strokeStyle = shade(SKY, -0.22)
+  for (const oy of [0.4, 0.72]) {
+    ctx.beginPath()
+    ctx.ellipse(base.x, base.y - s * 1.7 + s * 1.7 * oy, s * 1.15, s * 1.15 * 0.5, 0, 0, Math.PI)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+function drawCloud(ctx: Ctx, base: P, s: number) {
+  const cx = base.x
+  const cy = base.y - s * 1.0
+  const lobes: [number, number, number][] = [
+    [cx - 1.0 * s, cy + 0.15 * s, 0.7],
+    [cx + 1.0 * s, cy + 0.2 * s, 0.72],
+    [cx - 0.1 * s, cy - 0.5 * s, 0.9],
+    [cx + 0.55 * s, cy - 0.15 * s, 0.7],
+    [cx, cy + 0.25 * s, 1.15],
+  ]
+  for (const [x, y, r] of lobes) dot(ctx, { x, y }, r * s, r * s * 0.82, '#ffffff', false)
+  for (const [x, y, r] of lobes) dot(ctx, { x, y }, r * s, r * s * 0.82, null)
+}
+function drawLaptop(ctx: Ctx, base: P, s: number) {
+  box(ctx, base, 1.8, 1.25, 0.1, s, SILVER, shade(SILVER, -0.12))
+  const scr = proj(base, -0.8, 0, 0.1, s)
+  box(ctx, scr, 0.12, 1.3, 1.25, s, DARK, DARK_TOP)
+  face(ctx, panelA(scr, 0.06, -0.55, 0.55, 0.12, 1.12, s), GLASS)
+}
+function drawPhone(ctx: Ctx, base: P, s: number) {
+  box(ctx, base, 0.16, 0.95, 1.7, s, DARK, DARK_TOP)
+  face(ctx, panelA(base, 0.08, -0.38, 0.38, 0.12, 1.5, s), SKY)
+  dot(ctx, proj(base, 0.08, 0, 1.62, s), s * 0.05, s * 0.05, shade(DARK, 0.25))
+  dot(ctx, proj(base, 0.08, 0, 0.06, s), s * 0.07, s * 0.05, shade(DARK, 0.25))
+}
+function drawMonitor(ctx: Ctx, base: P, s: number) {
+  box(ctx, base, 0.9, 0.7, 0.1, s, SILVER, shade(SILVER, -0.12))
+  box(ctx, proj(base, 0, 0, 0.1, s), 0.2, 0.2, 0.55, s, SILVER, shade(SILVER, -0.14))
+  const scr = proj(base, -0.05, 0, 0.6, s)
+  box(ctx, scr, 0.14, 1.9, 1.2, s, DARK, DARK_TOP)
+  face(ctx, panelA(scr, 0.07, -0.82, 0.82, 0.12, 1.08, s), SKY)
+}
+
+// ---- objects / flow ----
+function drawDocument(ctx: Ctx, base: P, s: number) {
+  face(ctx, panelA(base, 0, -0.62, 0.62, 0.0, 1.65, s), PAPER)
+  ctx.save()
+  ctx.strokeStyle = shade(PAPER, -0.35)
+  for (let k = 1; k <= 5; k++) {
+    const c = 0.3 + k * 0.22
+    outline(ctx, [proj(base, 0, -0.42, c, s), proj(base, 0, 0.42, c, s)])
+  }
+  ctx.restore()
+  const fold = 0.28
+  face(ctx, [proj(base, 0, 0.62 - fold, 1.65, s), proj(base, 0, 0.62, 1.65, s), proj(base, 0, 0.62, 1.65 - fold, s)], shade(PAPER, -0.12))
+}
+function drawFolder(ctx: Ctx, base: P, s: number) {
+  box(ctx, proj(base, -0.2, -0.2, 0, s), 0.7, 0.5, 0.62, s, shade(GOLD, -0.04), shade(GOLD, -0.16)) // tab
+  box(ctx, base, 1.6, 1.15, 0.5, s, GOLD_TOP, GOLD)
+}
+function drawEnvelope(ctx: Ctx, base: P, s: number) {
+  const w = panelA(base, 0, -0.85, 0.85, 0.0, 1.1, s)
+  face(ctx, w, PAPER)
+  ctx.save()
+  ctx.strokeStyle = shade(PAPER, -0.35)
+  outline(ctx, [w[3], proj(base, 0, 0, 0.5, s), w[2]])
+  ctx.restore()
+}
+function drawCart(ctx: Ctx, base: P, s: number) {
+  const bb = proj(base, 0, 0, 0.55, s)
+  box(ctx, bb, 1.3, 0.95, 0.7, s, PURPLE_TOP, PURPLE)
+  const w = rightWall(bb, 1.3, 0.95, 0.7, s)
+  for (let k = 1; k < 4; k++) outline(ctx, [quad(w[0], w[1], w[2], w[3], k / 4, 0), quad(w[0], w[1], w[2], w[3], k / 4, 1)])
+  outline(ctx, [proj(bb, -0.65, 0, 0.7, s), proj(base, -1.15, 0, 1.55, s)]) // handle
+  ctx.fillStyle = INK
+  dot(ctx, proj(base, 0.5, 0.35, 0, s), s * 0.16, s * 0.1, INK)
+  dot(ctx, proj(base, -0.4, -0.1, 0, s), s * 0.16, s * 0.1, INK)
+}
+function drawBag(ctx: Ctx, base: P, s: number, tint?: string) {
+  const col = tint ?? TEAL
+  box(ctx, base, 1.15, 0.95, 1.4, s, shade(col, 0.18), col)
+  const top = base.y - 1.4 * s
+  ctx.save()
+  ctx.lineWidth = inkW * 1.4
+  for (const bx of [-0.32, 0.32]) {
+    const p = proj({ x: base.x, y: top }, 0, bx, 0, s)
+    ctx.beginPath()
+    ctx.ellipse(p.x, p.y - s * 0.24, s * 0.26, s * 0.34, 0, Math.PI * 0.85, Math.PI * 2.15)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+function drawCard(ctx: Ctx, base: P, s: number, tint?: string) {
+  const col = tint ?? BLUE
+  const w = panelA(base, 0, -0.95, 0.95, 0.15, 1.3, s)
+  face(ctx, w, col)
+  face(ctx, [quad(w[0], w[1], w[2], w[3], 0, 0.78), quad(w[0], w[1], w[2], w[3], 1, 0.78), quad(w[0], w[1], w[2], w[3], 1, 0.92), quad(w[0], w[1], w[2], w[3], 0, 0.92)], DARK) // stripe
+  face(ctx, [quad(w[0], w[1], w[2], w[3], 0.12, 0.32), quad(w[0], w[1], w[2], w[3], 0.32, 0.32), quad(w[0], w[1], w[2], w[3], 0.32, 0.55), quad(w[0], w[1], w[2], w[3], 0.12, 0.55)], GOLD) // chip
+}
+function drawChart(ctx: Ctx, base: P, s: number) {
+  box(ctx, base, 1.9, 1.5, 0.12, s, POD_TOP, POD_SIDE)
+  const topB = { x: base.x, y: base.y - 0.12 * s }
+  const bars: [number, number, string][] = [[-0.6, 0.8, RED], [-0.15, 1.35, GOLD], [0.3, 1.0, GREEN], [0.75, 1.7, BLUE]]
+  for (const [b, h, col] of bars) box(ctx, proj(topB, 0.2, b, 0, s), 0.3, 0.3, h, s, shade(col, 0.2), col)
+}
+function drawBulb(ctx: Ctx, base: P, s: number) {
+  cylinder(ctx, base.x, base.y, s * 0.34, s * 0.4, SILVER, shade(SILVER, -0.12))
+  const c = { x: base.x, y: base.y - s * 1.15 }
+  dot(ctx, c, s * 0.72, s * 0.72, GOLD_TOP)
+  ctx.save()
+  ctx.strokeStyle = shade(GOLD, -0.2)
+  outline(ctx, [{ x: c.x - s * 0.2, y: c.y + s * 0.1 }, { x: c.x - s * 0.08, y: c.y - s * 0.15 }, { x: c.x + s * 0.08, y: c.y - s * 0.15 }, { x: c.x + s * 0.2, y: c.y + s * 0.1 }])
+  ctx.restore()
+}
+function drawShield(ctx: Ctx, base: P, s: number, tint?: string) {
+  const col = tint ?? BLUE
+  const P0 = (b: number, c: number) => proj(base, 0, b, c, s)
+  face(ctx, [P0(-0.7, 1.6), P0(0.7, 1.6), P0(0.7, 0.8), P0(0, 0), P0(-0.7, 0.8)], shade(col, 0.1))
+  ctx.save()
+  ctx.strokeStyle = '#ffffff'
+  ctx.lineWidth = inkW * 2.2
+  ctx.lineCap = 'round'
+  outline(ctx, [P0(-0.32, 0.85), P0(-0.05, 0.55), P0(0.4, 1.15)])
+  ctx.restore()
+}
+function drawLock(ctx: Ctx, base: P, s: number) {
+  const P0 = (b: number, c: number) => proj(base, 0, b, c, s)
+  ctx.save()
+  ctx.lineWidth = inkW * 2.6
+  const sh = proj(base, 0, 0, 1.15, s)
+  ctx.beginPath()
+  ctx.ellipse(sh.x, sh.y, s * 0.42, s * 0.5, 0, Math.PI, Math.PI * 2)
+  ctx.stroke()
+  ctx.restore()
+  face(ctx, [P0(-0.6, 0), P0(0.6, 0), P0(0.6, 1.15), P0(-0.6, 1.15)], GOLD)
+  dot(ctx, proj(base, 0, 0, 0.6, s), s * 0.12, s * 0.12, DARK)
+}
+function drawGift(ctx: Ctx, base: P, s: number, tint?: string) {
+  const col = tint ?? RED
+  box(ctx, base, 1.3, 1.3, 1.1, s, shade(col, 0.16), col)
+  const top = { x: base.x, y: base.y - 1.1 * s }
+  ctx.save()
+  ctx.strokeStyle = GOLD
+  ctx.lineWidth = inkW * 2.6
+  outline(ctx, [proj(top, 0, -0.65, 0, s), proj(top, 0, 0.65, 0, s)])
+  outline(ctx, [proj(top, -0.65, 0, 0, s), proj(top, 0.65, 0, 0, s)])
+  ctx.restore()
+  dot(ctx, proj(top, 0, 0, 0, s), s * 0.18, s * 0.14, GOLD)
+}
+function drawClock(ctx: Ctx, base: P, s: number) {
+  cylinder(ctx, base.x, base.y, s * 0.4, s * 0.3, METAL, shade(METAL, -0.1))
+  const c = { x: base.x, y: base.y - s * 1.18 }
+  dot(ctx, c, s * 0.85, s * 0.85, POD_TOP)
+  dot(ctx, c, s * 0.7, s * 0.7, '#ffffff')
+  ctx.save()
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2
+    outline(ctx, [{ x: c.x + Math.cos(a) * s * 0.58, y: c.y + Math.sin(a) * s * 0.58 }, { x: c.x + Math.cos(a) * s * 0.7, y: c.y + Math.sin(a) * s * 0.7 }])
+  }
+  ctx.lineWidth = inkW * 1.6
+  outline(ctx, [c, { x: c.x, y: c.y - s * 0.48 }])
+  outline(ctx, [c, { x: c.x + s * 0.38, y: c.y + s * 0.1 }])
+  ctx.restore()
+}
+function drawFlag(ctx: Ctx, base: P, s: number, tint?: string) {
+  const col = tint ?? RED
+  ctx.save()
+  ctx.lineWidth = inkW * 1.8
+  outline(ctx, [proj(base, 0, 0, 0, s), proj(base, 0, 0, 2.1, s)])
+  ctx.restore()
+  face(ctx, [proj(base, 0, 0, 2.1, s), proj(base, 0, 1.4, 1.95, s), proj(base, 0, 1.4, 1.35, s), proj(base, 0, 0, 1.5, s)], col)
+  dot(ctx, proj(base, 0, 0, 0, s), s * 0.2, s * 0.12, INK)
+}
+function drawPin(ctx: Ctx, base: P, s: number, tint?: string) {
+  const col = tint ?? RED
+  const c = { x: base.x, y: base.y - s * 1.35 }
+  face(ctx, [{ x: c.x - s * 0.55, y: c.y + s * 0.2 }, { x: c.x + s * 0.55, y: c.y + s * 0.2 }, { x: base.x, y: base.y }], col)
+  dot(ctx, c, s * 0.62, s * 0.62, col)
+  dot(ctx, c, s * 0.26, s * 0.26, '#ffffff')
+}
+
+// ---- people ----
+function drawPerson(ctx: Ctx, base: P, s: number, tint?: string) {
+  const col = tint ?? BLUE
+  cylinder(ctx, base.x, base.y, s * 0.5, s * 1.0, shade(col, 0.14), col)
+  dot(ctx, { x: base.x, y: base.y - s * 1.35 }, s * 0.42, s * 0.42, '#f0d0b4')
+}
+function drawPeople(ctx: Ctx, base: P, s: number, tint?: string) {
+  const spots = [
+    { a: -0.6, b: -0.5, t: tint ?? BLUE },
+    { a: 0.6, b: -0.3, t: tint ? shade(tint, -0.12) : TEAL },
+    { a: 0.0, b: 0.6, t: tint ? shade(tint, 0.14) : GOLD },
+  ].sort((x, y) => x.a + x.b - (y.a + y.b))
+  for (const sp of spots) drawPerson(ctx, proj(base, sp.a, sp.b, 0, s), s * 0.72, sp.t)
+}
+
+// ---- domain flavour ----
+function drawBeaker(ctx: Ctx, base: P, s: number) {
+  const P0 = (b: number, c: number) => proj(base, 0, b, c, s)
+  face(ctx, [P0(-0.22, 1.5), P0(0.22, 1.5), P0(0.22, 1.05), P0(0.7, 0.1), P0(-0.7, 0.1), P0(-0.22, 1.05)], GLASS)
+  face(ctx, [P0(0.5, 0.45), P0(-0.5, 0.45), P0(-0.7, 0.1), P0(0.7, 0.1)], TEAL)
+  dot(ctx, P0(-0.15, 0.3), s * 0.07, s * 0.07, '#ffffff')
+  dot(ctx, P0(0.2, 0.22), s * 0.05, s * 0.05, '#ffffff')
+}
+function drawPill(ctx: Ctx, base: P, s: number, tint?: string) {
+  const col = tint ?? RED
+  const c = { x: base.x, y: base.y - s * 0.6 }
+  const ux = Math.cos(-0.5)
+  const uy = Math.sin(-0.5)
+  const L = s * 0.62
+  const R = s * 0.4
+  const px = -uy * R
+  const py = ux * R
+  const e1 = { x: c.x + ux * L, y: c.y + uy * L }
+  const e2 = { x: c.x - ux * L, y: c.y - uy * L }
+  face(ctx, [{ x: c.x + px, y: c.y + py }, { x: e1.x + px, y: e1.y + py }, { x: e1.x - px, y: e1.y - py }, { x: c.x - px, y: c.y - py }], col)
+  face(ctx, [{ x: e2.x + px, y: e2.y + py }, { x: c.x + px, y: c.y + py }, { x: c.x - px, y: c.y - py }, { x: e2.x - px, y: e2.y - py }], '#ffffff')
+  dot(ctx, e1, R, R, col)
+  dot(ctx, e2, R, R, '#ffffff')
+}
+function drawPlate(ctx: Ctx, base: P, s: number) {
+  cylinder(ctx, base.x, base.y, s * 1.2, s * 0.16, POD_TOP, POD_SIDE)
+  const c = { x: base.x, y: base.y - s * 0.16 }
+  ctx.beginPath()
+  ctx.ellipse(c.x, c.y, s * 0.85, s * 0.8, 0, Math.PI, Math.PI * 2)
+  ctx.closePath()
+  ctx.fillStyle = SILVER
+  ctx.fill()
+  ctx.stroke()
+  dot(ctx, c, s * 0.85, s * 0.28, null)
+  dot(ctx, { x: c.x, y: c.y - s * 0.82 }, s * 0.1, s * 0.08, METAL)
+}
+
+/** small server rack used as a root/input under the board. */
+function drawRootServer(ctx: Ctx, c: P, s: number) {
+  box(ctx, { x: c.x, y: c.y }, 1.1, 1.1, 1.3, s, DARK, DARK_TOP)
+  const w = rightWall({ x: c.x, y: c.y }, 1.1, 1.1, 1.3, s)
+  for (let j = 0; j < 3; j++) dot(ctx, quad(w[0], w[1], w[2], w[3], 0.3, (j + 0.5) / 3), s * 0.08, s * 0.06, LED_G)
+}
+
+/** fallback for an icon kind the library doesn't recognise (e.g. external JSON). */
+function drawUnknown(ctx: Ctx, base: P, s: number) {
+  box(ctx, base, 1.4, 1.4, 1.4, s, PLATE, PLATE_SIDE)
+  const top = proj(base, 0, 0, 1.4, s)
+  ctx.save()
+  ctx.fillStyle = INK
+  ctx.font = `700 ${s * 1.4}px ui-sans-serif, system-ui, sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText('?', top.x, top.y)
+  ctx.restore()
+}
+
+const ICON_FN: Record<IconKind, (ctx: Ctx, base: P, s: number, time: number, tint?: string) => void> = {
+  // industrial (original)
   factories: drawFactories,
   factory: drawFactory,
   containers: (c, b, s) => drawContainers(c, b, s),
@@ -595,6 +953,42 @@ const ICON_FN: Record<IconKind, (ctx: Ctx, base: P, s: number, time: number) => 
   parcel: (c, b, s) => drawParcel(c, b, s),
   tools: (c, b, s) => drawTools(c, b, s),
   cones: (c, b, s) => drawCones(c, b, s),
+  // generic — buildings
+  store: (c, b, s) => drawStore(c, b, s),
+  warehouse: (c, b, s) => drawWarehouse(c, b, s),
+  house: (c, b, s) => drawHouse(c, b, s),
+  hospital: (c, b, s) => drawHospital(c, b, s),
+  bank: (c, b, s) => drawBank(c, b, s),
+  datacenter: (c, b, s) => drawDatacenter(c, b, s),
+  // generic — tech / data
+  server: (c, b, s) => drawServer(c, b, s),
+  database: (c, b, s) => drawDatabaseIcon(c, b, s),
+  cloud: (c, b, s) => drawCloud(c, b, s),
+  laptop: (c, b, s) => drawLaptop(c, b, s),
+  phone: (c, b, s) => drawPhone(c, b, s),
+  monitor: (c, b, s) => drawMonitor(c, b, s),
+  // generic — objects
+  document: (c, b, s) => drawDocument(c, b, s),
+  folder: (c, b, s) => drawFolder(c, b, s),
+  envelope: (c, b, s) => drawEnvelope(c, b, s),
+  cart: (c, b, s) => drawCart(c, b, s),
+  bag: (c, b, s, _t, tint) => drawBag(c, b, s, tint),
+  card: (c, b, s, _t, tint) => drawCard(c, b, s, tint),
+  chart: (c, b, s) => drawChart(c, b, s),
+  bulb: (c, b, s) => drawBulb(c, b, s),
+  shield: (c, b, s, _t, tint) => drawShield(c, b, s, tint),
+  lock: (c, b, s) => drawLock(c, b, s),
+  gift: (c, b, s, _t, tint) => drawGift(c, b, s, tint),
+  clock: (c, b, s) => drawClock(c, b, s),
+  flag: (c, b, s, _t, tint) => drawFlag(c, b, s, tint),
+  pin: (c, b, s, _t, tint) => drawPin(c, b, s, tint),
+  // generic — people
+  person: (c, b, s, _t, tint) => drawPerson(c, b, s, tint),
+  people: (c, b, s, _t, tint) => drawPeople(c, b, s, tint),
+  // generic — domain flavour
+  beaker: (c, b, s) => drawBeaker(c, b, s),
+  pill: (c, b, s, _t, tint) => drawPill(c, b, s, tint),
+  plate: (c, b, s) => drawPlate(c, b, s),
 }
 
 // podium radius (world) for each icon
@@ -672,6 +1066,7 @@ function drawRoots(ctx: Ctx, scene: BlueprintScene, g: Geom) {
       const tx = grp.dx + (i - (grp.count - 1) / 2) * g.unit * 2.4
       const c = { x: tx, y: groupY }
       if (grp.kind === 'database') drawDatabase(ctx, c, g.unit * 0.95)
+      else if (grp.kind === 'server') drawRootServer(ctx, c, g.unit * 0.95)
       else drawCube(ctx, c, g.unit * 0.95)
     }
     label(ctx, grp.label, { x: grp.dx, y: groupY + g.unit * 2.6 }, g.unit * 1.25, true)
@@ -770,7 +1165,7 @@ function drawTeamBadge(ctx: Ctx, t: TeamBadge, c: P, g: Geom) {
   ctx.lineWidth = inkW * 1.7
   ctx.strokeStyle = INK
   dot(ctx, c, R, R, '#ffffff')
-  teamGlyph(ctx, t.team, c, R)
+  badgeGlyph(ctx, t.glyph, c, R)
   ctx.restore()
   // label (two lines), placed away from the chip
   const above = t.angleDeg < 0 || t.angleDeg > 180
@@ -779,64 +1174,138 @@ function drawTeamBadge(ctx: Ctx, t: TeamBadge, c: P, g: Geom) {
   lines.forEach((ln, i) => label(ctx, ln, { x: c.x, y: ly + i * g.unit * 1.7 }, g.unit * 1.35, true))
 }
 
-function teamGlyph(ctx: Ctx, team: TeamKind, c: P, R: number) {
+function gearGlyph(ctx: Ctx, gx: number, gy: number, gr: number) {
+  ctx.beginPath()
+  for (let i = 0; i <= 16; i++) {
+    const ang = (i / 16) * Math.PI * 2
+    const rr = i % 2 === 0 ? gr : gr * 0.72
+    const x = gx + Math.cos(ang) * rr
+    const y = gy + Math.sin(ang) * rr
+    if (i === 0) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  }
+  ctx.closePath()
+  ctx.stroke()
+  dot(ctx, { x: gx, y: gy }, gr * 0.35, gr * 0.35, null)
+}
+
+/** the little line-glyph drawn inside a loop badge. */
+function badgeGlyph(ctx: Ctx, glyph: BadgeGlyph, c: P, R: number) {
   ctx.save()
-  ctx.lineWidth = Math.max(inkW, R * 0.045)
+  ctx.lineWidth = Math.max(inkW, R * 0.05)
   ctx.lineJoin = 'round'
   ctx.lineCap = 'round'
-  const headR = R * 0.2
-  if (team === 'analytics') {
-    // person on the left
-    const hx = c.x - R * 0.35
-    const hy = c.y - R * 0.1
-    dot(ctx, { x: hx, y: hy }, headR, headR, null)
-    bust(ctx, hx, hy + headR * 1.3, R * 0.4)
-    // chart board on the right
-    const bx = c.x + R * 0.05
-    const by = c.y - R * 0.42
-    ctx.strokeRect(bx, by, R * 0.6, R * 0.46)
-    ctx.beginPath()
-    ctx.moveTo(bx + R * 0.08, by + R * 0.36)
-    ctx.lineTo(bx + R * 0.24, by + R * 0.2)
-    ctx.lineTo(bx + R * 0.38, by + R * 0.28)
-    ctx.lineTo(bx + R * 0.54, by + R * 0.1)
-    ctx.stroke()
-  } else if (team === 'data') {
-    // worker with a hard hat
-    const hx = c.x
-    const hy = c.y - R * 0.12
-    dot(ctx, { x: hx, y: hy }, headR, headR, null)
-    // hard hat
-    ctx.beginPath()
-    ctx.arc(hx, hy - headR * 0.2, headR * 1.25, Math.PI, 0)
-    ctx.stroke()
-    ctx.beginPath()
-    ctx.moveTo(hx - headR * 1.5, hy - headR * 0.2)
-    ctx.lineTo(hx + headR * 1.5, hy - headR * 0.2)
-    ctx.stroke()
-    bust(ctx, hx, hy + headR * 1.4, R * 0.5)
-  } else {
-    // operations: person + gear
-    const hx = c.x - R * 0.3
-    const hy = c.y - R * 0.05
-    dot(ctx, { x: hx, y: hy }, headR, headR, null)
-    bust(ctx, hx, hy + headR * 1.3, R * 0.42)
-    // small gear
-    const gx = c.x + R * 0.4
-    const gy = c.y + R * 0.1
-    const gr = R * 0.26
-    ctx.beginPath()
-    for (let i = 0; i <= 16; i++) {
-      const ang = (i / 16) * Math.PI * 2
-      const rr = i % 2 === 0 ? gr : gr * 0.7
-      const x = gx + Math.cos(ang) * rr
-      const y = gy + Math.sin(ang) * rr
-      if (i === 0) ctx.moveTo(x, y)
-      else ctx.lineTo(x, y)
+  const hr = R * 0.22
+  switch (glyph) {
+    case 'person':
+      dot(ctx, { x: c.x, y: c.y - R * 0.3 }, hr, hr, null)
+      bust(ctx, c.x, c.y + R * 0.02, R * 0.5)
+      break
+    case 'people':
+      for (const dx of [-0.36, 0.36]) {
+        dot(ctx, { x: c.x + dx * R, y: c.y - R * 0.26 }, hr * 0.85, hr * 0.85, null)
+        bust(ctx, c.x + dx * R, c.y + R * 0.06, R * 0.3)
+      }
+      break
+    case 'gear':
+      gearGlyph(ctx, c.x, c.y, R * 0.6)
+      break
+    case 'chart': {
+      const bx = c.x - R * 0.5
+      const by = c.y + R * 0.5
+      outline(ctx, [{ x: bx, y: c.y - R * 0.55 }, { x: bx, y: by }, { x: c.x + R * 0.55, y: by }])
+      ;[0.45, 0.75, 1.05].forEach((h, i) => {
+        const x = bx + R * 0.28 + i * R * 0.34
+        outline(ctx, [{ x, y: by }, { x, y: by - R * h }])
+      })
+      break
     }
-    ctx.closePath()
-    ctx.stroke()
-    dot(ctx, { x: gx, y: gy }, gr * 0.35, gr * 0.35, null)
+    case 'cart': {
+      const y = c.y - R * 0.1
+      outline(ctx, [
+        { x: c.x - R * 0.55, y: y - R * 0.4 },
+        { x: c.x - R * 0.4, y: y - R * 0.4 },
+        { x: c.x - R * 0.2, y: y + R * 0.3 },
+        { x: c.x + R * 0.5, y: y + R * 0.3 },
+        { x: c.x + R * 0.62, y: y - R * 0.2 },
+        { x: c.x - R * 0.28, y: y - R * 0.2 },
+      ])
+      dot(ctx, { x: c.x - R * 0.12, y: y + R * 0.55 }, R * 0.1, R * 0.1, null)
+      dot(ctx, { x: c.x + R * 0.4, y: y + R * 0.55 }, R * 0.1, R * 0.1, null)
+      break
+    }
+    case 'shield':
+      outline(
+        ctx,
+        [
+          { x: c.x, y: c.y - R * 0.6 },
+          { x: c.x + R * 0.5, y: c.y - R * 0.35 },
+          { x: c.x + R * 0.45, y: c.y + R * 0.25 },
+          { x: c.x, y: c.y + R * 0.6 },
+          { x: c.x - R * 0.45, y: c.y + R * 0.25 },
+          { x: c.x - R * 0.5, y: c.y - R * 0.35 },
+        ],
+        true,
+      )
+      outline(ctx, [{ x: c.x - R * 0.22, y: c.y }, { x: c.x - R * 0.02, y: c.y + R * 0.22 }, { x: c.x + R * 0.3, y: c.y - R * 0.25 }])
+      break
+    case 'truck': {
+      const y = c.y
+      ctx.strokeRect(c.x - R * 0.6, y - R * 0.3, R * 0.75, R * 0.55)
+      ctx.beginPath()
+      ctx.moveTo(c.x + R * 0.15, y - R * 0.1)
+      ctx.lineTo(c.x + R * 0.4, y - R * 0.1)
+      ctx.lineTo(c.x + R * 0.55, y + R * 0.1)
+      ctx.lineTo(c.x + R * 0.55, y + R * 0.25)
+      ctx.lineTo(c.x + R * 0.15, y + R * 0.25)
+      ctx.stroke()
+      dot(ctx, { x: c.x - R * 0.32, y: y + R * 0.32 }, R * 0.12, R * 0.12, null)
+      dot(ctx, { x: c.x + R * 0.4, y: y + R * 0.32 }, R * 0.12, R * 0.12, null)
+      break
+    }
+    case 'bulb':
+      dot(ctx, { x: c.x, y: c.y - R * 0.15 }, R * 0.4, R * 0.4, null)
+      outline(ctx, [{ x: c.x - R * 0.18, y: c.y + R * 0.3 }, { x: c.x + R * 0.18, y: c.y + R * 0.3 }])
+      outline(ctx, [{ x: c.x - R * 0.14, y: c.y + R * 0.45 }, { x: c.x + R * 0.14, y: c.y + R * 0.45 }])
+      break
+    case 'phone':
+      ctx.strokeRect(c.x - R * 0.3, c.y - R * 0.55, R * 0.6, R * 1.1)
+      outline(ctx, [{ x: c.x - R * 0.12, y: c.y + R * 0.4 }, { x: c.x + R * 0.12, y: c.y + R * 0.4 }])
+      break
+    case 'coin':
+      dot(ctx, c, R * 0.5, R * 0.5, null)
+      ctx.save()
+      ctx.fillStyle = INK
+      ctx.font = `700 ${R * 0.7}px ui-sans-serif, system-ui, sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('$', c.x, c.y + R * 0.02)
+      ctx.restore()
+      break
+    case 'heart': {
+      const w = R * 0.5
+      ctx.beginPath()
+      ctx.moveTo(c.x, c.y + w * 0.95)
+      ctx.bezierCurveTo(c.x - w * 1.3, c.y - w * 0.35, c.x - w * 0.5, c.y - w * 1.1, c.x, c.y - w * 0.2)
+      ctx.bezierCurveTo(c.x + w * 0.5, c.y - w * 1.1, c.x + w * 1.3, c.y - w * 0.35, c.x, c.y + w * 0.95)
+      ctx.stroke()
+      break
+    }
+    case 'leaf':
+      ctx.beginPath()
+      ctx.ellipse(c.x, c.y, R * 0.55, R * 0.3, -Math.PI / 4, 0, Math.PI * 2)
+      ctx.stroke()
+      outline(ctx, [{ x: c.x - R * 0.38, y: c.y + R * 0.38 }, { x: c.x + R * 0.38, y: c.y - R * 0.38 }])
+      break
+    case 'doc':
+      ctx.strokeRect(c.x - R * 0.38, c.y - R * 0.5, R * 0.76, R * 1.0)
+      for (let k = 0; k < 3; k++) outline(ctx, [{ x: c.x - R * 0.22, y: c.y - R * 0.2 + k * R * 0.25 }, { x: c.x + R * 0.22, y: c.y - R * 0.2 + k * R * 0.25 }])
+      break
+    case 'gift':
+      ctx.strokeRect(c.x - R * 0.42, c.y - R * 0.35, R * 0.84, R * 0.75)
+      outline(ctx, [{ x: c.x, y: c.y - R * 0.35 }, { x: c.x, y: c.y + R * 0.4 }])
+      dot(ctx, { x: c.x, y: c.y - R * 0.45 }, R * 0.12, R * 0.1, null)
+      break
   }
   ctx.restore()
 }
@@ -899,7 +1368,7 @@ export function renderBlueprint(ctx: Ctx, state: BlueprintRenderState) {
     }
     if (pod === 'disc') podiumDisc(ctx, ground, podiumRadius(n, g))
     else if (pod === 'rect') podiumRect(ctx, ground, 5.2, 3.0, s)
-    ICON_FN[n.icon](ctx, iconBase(n, g), s, time)
+    ;(ICON_FN[n.icon] ?? drawUnknown)(ctx, iconBase(n, g), s, time, n.tint)
   }
 
   // hover label

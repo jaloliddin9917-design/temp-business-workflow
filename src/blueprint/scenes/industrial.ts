@@ -1,21 +1,19 @@
-import type { BlueprintScene } from './types'
+import type { Scene } from '../types'
 
 /**
  * ============================================================================
- *  THE "BIG JSON" for the line-art blueprint diagram.
- * ----------------------------------------------------------------------------
- *  Positions (u,v) were measured from the reference image and converted to the
- *  chip's normalised diamond coordinates:
- *     u: 0 = left corner → 1 = top corner   (toward the back)
- *     v: 0 = left corner → 1 = bottom corner (toward the viewer)
- *  Edit freely to model your own solution.
+ *  MANUFACTURING & LOGISTICS — the original industrial "chip" example.
+ *  make → store → move → sell, fed by DATA + MODELS and wrapped in an
+ *  analytics / data / operations loop. Shows off the industrial icon set.
  * ============================================================================
  */
-export const blueprintScene: BlueprintScene = {
+export const industrialScene: Scene = {
+  title: 'Manufacturing & Logistics',
+  caption: 'make → store → move → sell',
   platform: { width: 1000, ratio: 1.5 },
 
   icons: [
-    // --- back row (top of the chip) ---
+    // --- back row (top of the board) ---
     { id: 'factories', icon: 'factories', label: 'Plants', u: 0.66, v: 0.05, scale: 1, podium: 'none' },
     { id: 'containers', icon: 'containers', label: 'Inventory', u: 0.8, v: 0.28, scale: 0.92 },
     { id: 'cones', icon: 'cones', label: 'Safety', u: 0.71, v: 0.22, scale: 0.95, podium: 'none' },
@@ -61,8 +59,8 @@ export const blueprintScene: BlueprintScene = {
   ],
 
   teams: [
-    { id: 'analytics', label: 'ANALYTICS\nTEAMS', team: 'analytics', angleDeg: -90 },
-    { id: 'data', label: 'DATA\nTEAMS', team: 'data', angleDeg: 143 },
-    { id: 'operations', label: 'OPERATIONS\nTEAMS', team: 'operations', angleDeg: 37 },
+    { id: 'analytics', label: 'ANALYTICS', glyph: 'chart', angleDeg: -90 },
+    { id: 'data', label: 'DATA', glyph: 'people', angleDeg: 143 },
+    { id: 'operations', label: 'OPERATIONS', glyph: 'gear', angleDeg: 37 },
   ],
 }
